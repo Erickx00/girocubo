@@ -26,6 +26,8 @@ export default function App() {
   const page = useRef(null),
     [move, setMove] = useState(0),
     [lastMove, setLastMove] = useState(""),
+    [lessonMove, setLessonMove] = useState(""),
+    [lessonPlayback, setLessonPlayback] = useState(false),
     [step, setStep] = useState(0),
     [playing, setPlaying] = useState(false),
     [speed, setSpeed] = useState(1),
@@ -53,6 +55,7 @@ export default function App() {
     setSolution([]);
     setPlaying(false);
     setLastMove(alg);
+    setLessonMove(alg.split(/\s+/).at(-1));
     setMove((m) => m + 1);
   };
   const solve = async () => {
@@ -371,65 +374,95 @@ export default function App() {
               </button>
             ))}
           </aside>
-          <article className="lesson-card">
-            <div className="lesson-top">
-              <span>PASSO 0{step + 1} / 06</span>
-              <span className="progress">
-                {Array.from({ length: 6 }, (_, i) => (
-                  <i className={i <= step ? "on" : ""} key={i} />
-                ))}
-              </span>
-            </div>
-            <h3>{current.title}</h3>
-            <p>{current.goal}</p>
-            <div className="tip">
-              <span>OLHE PARA</span>
-              {current.hint}
-            </div>
-            <div className="sequence">
-              <span>SEQUÊNCIA DE MOVIMENTOS</span>
-              <div>
-                {current.moves.map((m, i) => (
-                  <button key={i} onClick={() => doMove(m)}>
-                    {m}
-                  </button>
-                ))}
+          <div className="lesson-workspace">
+            <div className="lesson-cube-panel">
+              <div className="lesson-cube-heading">
+                <span className="eyebrow">CUBO INTERATIVO</span>
+                <span className="lesson-move-badge">
+                  {lessonMove
+                    ? `MOVIMENTO ${lessonMove}`
+                    : "ARRASTE PARA GIRAR"}
+                </span>
+              </div>
+              <Cube3D
+                moveSignal={move}
+                moveName={lastMove}
+                stateString={facelets}
+              />
+              <div className="lesson-cube-caption">
+                <Move3d size={14} /> A visão gira com o arraste. Os movimentos
+                abaixo giram uma face.
               </div>
             </div>
-            <div className="lesson-controls">
-              <button
-                className="play-button"
-                onClick={() => doMove(current.moves.join(" "))}
-              >
-                <Play size={17} fill="currentColor" />
-                Executar sequência
-              </button>
-              <button
-                className="icon-control"
-                onClick={() => setStep(Math.max(0, step - 1))}
-              >
-                <RotateCcw size={16} /> Passo anterior
-              </button>
-              <button
-                className="icon-control"
-                onClick={() => setStep((step + 1) % 6)}
-              >
-                Próximo passo <ArrowRight size={16} />
-              </button>
-              <label>
-                RITMO{" "}
-                <select
-                  value={speed}
-                  onChange={(e) => setSpeed(+e.target.value)}
+            <article className="lesson-card">
+              <div className="lesson-top">
+                <span>PASSO 0{step + 1} / 06</span>
+                <span className="progress">
+                  {Array.from({ length: 6 }, (_, i) => (
+                    <i className={i <= step ? "on" : ""} key={i} />
+                  ))}
+                </span>
+              </div>
+              <h3>{current.title}</h3>
+              <p>{current.goal}</p>
+              <div className="tip">
+                <span>OLHE PARA</span>
+                {current.hint}
+              </div>
+              <div className="sequence">
+                <span>SEQUÊNCIA DE MOVIMENTOS</span>
+                <div>
+                  {current.moves.map((m, i) => (
+                    <button key={i} onClick={() => doMove(m)}>
+                      {m}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="lesson-controls">
+                <button
+                  className="play-button"
+                  onClick={() => {
+                    setLessonPlayback(true);
+                    doMove(current.moves.join(" "));
+                    window.setTimeout(
+                      () => setLessonPlayback(false),
+                      (current.moves.length * 420) / speed,
+                    );
+                  }}
                 >
-                  <option value="0.5">0.5×</option>
-                  <option value="1">1×</option>
-                  <option value="1.5">1.5×</option>
-                  <option value="2">2×</option>
-                </select>
-              </label>
-            </div>
-          </article>
+                  <Play size={17} fill="currentColor" />
+                  {lessonPlayback
+                    ? "Executando no cubo…"
+                    : "Ver sequência no cubo"}
+                </button>
+                <button
+                  className="icon-control"
+                  onClick={() => setStep(Math.max(0, step - 1))}
+                >
+                  <RotateCcw size={16} /> Passo anterior
+                </button>
+                <button
+                  className="icon-control"
+                  onClick={() => setStep((step + 1) % 6)}
+                >
+                  Próximo passo <ArrowRight size={16} />
+                </button>
+                <label>
+                  RITMO{" "}
+                  <select
+                    value={speed}
+                    onChange={(e) => setSpeed(+e.target.value)}
+                  >
+                    <option value="0.5">0.5×</option>
+                    <option value="1">1×</option>
+                    <option value="1.5">1.5×</option>
+                    <option value="2">2×</option>
+                  </select>
+                </label>
+              </div>
+            </article>
+          </div>
         </div>
       </section>
       <section className="cube-entry" id="meu-cubo">
