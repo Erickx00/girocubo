@@ -35,10 +35,13 @@ export default function Cube3D({
     fill.position.set(-5, 2, -4);
     scene.add(fill);
     const root = new THREE.Group();
-    root.scale.setScalar(0.88);
-    root.position.y = -0.45;
+    const reduceMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    root.scale.setScalar(reduceMotion ? 1 : 0.88);
+    root.position.y = reduceMotion ? 0 : -0.45;
     scene.add(root);
-    const entrance = gsap.timeline();
+    const entrance = gsap.timeline({ paused: reduceMotion });
     entrance
       .to(root.position, { y: 0, duration: 0.85, ease: "power3.out" })
       .to(
@@ -46,6 +49,15 @@ export default function Cube3D({
         { x: 1, y: 1, z: 1, duration: 0.85, ease: "power3.out" },
         0,
       );
+    const floatMotion = gsap.to(root.position, {
+      y: 0.08,
+      duration: 2.8,
+      ease: "sine.inOut",
+      repeat: -1,
+      yoyo: true,
+      delay: 0.9,
+      paused: reduceMotion,
+    });
     const cubies = [],
       dark = new THREE.MeshPhysicalMaterial({
         color: COLORS.black,
@@ -151,6 +163,7 @@ export default function Cube3D({
     api.current = { root, cubies, stickers };
     return () => {
       entrance.kill();
+      floatMotion.kill();
       cancelAnimationFrame(raf);
       ro.disconnect();
       renderer.dispose();

@@ -184,6 +184,37 @@ h2 em {
   position: relative;
   display: grid;
   place-items: center;
+  isolation: isolate;
+}
+.hero-art::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: min(94%, 490px);
+  aspect-ratio: 1;
+  border: 1px solid rgb(255 255 255 / 82%);
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 50% 42%,
+    rgb(255 255 255 / 96%) 0,
+    rgb(255 255 255 / 74%) 39%,
+    rgb(230 234 236 / 34%) 70%,
+    transparent 71%
+  );
+  box-shadow:
+    0 0 80px rgb(255 255 255 / 65%),
+    inset 0 0 50px rgb(255 255 255 / 58%);
+}
+.hero-art::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  bottom: 36px;
+  width: 56%;
+  height: 30px;
+  border-radius: 50%;
+  background: rgb(80 91 100 / 13%);
+  filter: blur(18px);
 }
 .cube-stage {
   width: 100%;
