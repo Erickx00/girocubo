@@ -1,17 +1,245 @@
-import React,{useEffect,useRef} from 'react';
-import * as THREE from 'three';
-import {COLORS,COLOR_NAMES} from '../engine/cubeEngine.js';
-export default function Cube3D({moveSignal=0,exploded=0,stateString='UUUUUUUUURRRRRRRRRFFFFFFFFFDDDDDDDDDLLLLLLLLLBBBBBBBBB'}){
- const host=useRef(null), api=useRef(null);
- useEffect(()=>{const el=host.current,scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(34,1,.1,100);camera.position.set(6,5,7);camera.lookAt(0,0,0);
- const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;el.appendChild(renderer.domElement);
- scene.add(new THREE.HemisphereLight(0xffffff,0x7b8792,2));const key=new THREE.DirectionalLight(0xffffff,3);key.position.set(4,7,6);scene.add(key);const fill=new THREE.DirectionalLight(0xb9d8ff,1.2);fill.position.set(-5,2,-4);scene.add(fill);
- const root=new THREE.Group();scene.add(root);const cubies=[],dark=new THREE.MeshPhysicalMaterial({color:COLORS.black,roughness:.28,metalness:.08,clearcoat:.5});const faces=[[[1,0,0],COLORS.red],[[-1,0,0],COLORS.orange],[[0,1,0],COLORS.white],[[0,-1,0],COLORS.yellow],[[0,0,1],COLORS.green],[[0,0,-1],COLORS.blue]];
- const stickers=[];for(let x=-1;x<=1;x++)for(let y=-1;y<=1;y++)for(let z=-1;z<=1;z++){const body=new THREE.Mesh(new THREE.BoxGeometry(.96,.96,.96),dark);body.position.set(x,y,z);root.add(body);faces.forEach(([n,c],fi)=>{if(x*n[0]+y*n[1]+z*n[2]<1)return;const sticker=new THREE.Mesh(new THREE.BoxGeometry(.78,.78,.025),new THREE.MeshPhysicalMaterial({color:c,roughness:.24,metalness:.02,clearcoat:.8}));sticker.position.set(n[0]*.493,n[1]*.493,n[2]*.493);sticker.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),new THREE.Vector3(...n));body.add(sticker);let f,idx,row,col;if(fi===2){f=0;row=1-z;col=x+1}else if(fi===0){f=1;row=1-y;col=1-z}else if(fi===4){f=2;row=1-y;col=x+1}else if(fi===3){f=3;row=z+1;col=x+1}else if(fi===1){f=4;row=1-y;col=z+1}else{f=5;row=1-y;col=1-x}stickers.push({mesh:sticker,index:f*9+row*3+col})});cubies.push({body,home:new THREE.Vector3(x,y,z)})}
- const resize=()=>{camera.aspect=el.clientWidth/el.clientHeight;camera.updateProjectionMatrix();renderer.setSize(el.clientWidth,el.clientHeight)};const ro=new ResizeObserver(resize);ro.observe(el);resize();let raf;const draw=()=>{raf=requestAnimationFrame(draw);renderer.render(scene,camera)};draw();let drag;
- const down=e=>{drag=[e.clientX,e.clientY];renderer.domElement.setPointerCapture(e.pointerId)},move=e=>{if(drag){root.rotation.y+=(e.clientX-drag[0])*.008;root.rotation.x+=(e.clientY-drag[1])*.008;drag=[e.clientX,e.clientY]}},up=()=>drag=null;renderer.domElement.addEventListener('pointerdown',down);renderer.domElement.addEventListener('pointermove',move);renderer.domElement.addEventListener('pointerup',up);
- api.current={root,cubies,stickers};return()=>{cancelAnimationFrame(raf);ro.disconnect();renderer.dispose();root.traverse(o=>{o.geometry?.dispose();if(o.material)o.material.dispose()});renderer.domElement.removeEventListener('pointerdown',down);renderer.domElement.removeEventListener('pointermove',move);renderer.domElement.removeEventListener('pointerup',up);el.removeChild(renderer.domElement)}},[]);
- useEffect(()=>{if(!api.current)return;api.current.stickers.forEach(({mesh,index})=>{const code=stateString[index];mesh.material.color.setHex(COLORS[COLOR_NAMES[code]]??COLORS.black)})},[stateString]);
- useEffect(()=>{if(!api.current)return;const {root,cubies}=api.current;const group=new THREE.Group();root.add(group);const picked=cubies.filter(c=>Math.round(c.body.position.y)===1);picked.forEach(c=>group.attach(c.body));const start=performance.now();const frame=now=>{const p=Math.min((now-start)/420,1);group.rotation.y=-Math.PI/2*(1-Math.pow(1-p,4));if(p<1)requestAnimationFrame(frame);else{group.updateMatrixWorld(true);picked.forEach(c=>{root.attach(c.body);c.body.position.set(Math.round(c.body.position.x),Math.round(c.body.position.y),Math.round(c.body.position.z));c.body.rotation.set(Math.round(c.body.rotation.x/(Math.PI/2))*Math.PI/2,Math.round(c.body.rotation.y/(Math.PI/2))*Math.PI/2,Math.round(c.body.rotation.z/(Math.PI/2))*Math.PI/2)});root.remove(group)}};if(moveSignal)requestAnimationFrame(frame)},[moveSignal]);
- useEffect(()=>{api.current?.cubies.forEach(c=>c.body.position.lerp(c.home.clone().multiplyScalar(1+exploded*.26),.45))},[exploded]);return <div className="cube-canvas" ref={host} aria-label="Cubo mágico tridimensional; arraste para orbitar"/>;
+import React, { useEffect, useRef } from "react";
+import * as THREE from "three";
+import { gsap } from "gsap";
+import { COLORS, COLOR_NAMES } from "../engine/cubeEngine.js";
+export default function Cube3D({
+  moveSignal = 0,
+  moveName = "",
+  exploded = 0,
+  stateString = "UUUUUUUUURRRRRRRRRFFFFFFFFFDDDDDDDDDLLLLLLLLLBBBBBBBBB",
+}) {
+  const host = useRef(null),
+    api = useRef(null),
+    turnQueue = useRef([]),
+    isTurning = useRef(false);
+  useEffect(() => {
+    const el = host.current,
+      scene = new THREE.Scene(),
+      camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
+    camera.position.set(6, 5, 7);
+    camera.lookAt(0, 0, 0);
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      alpha: true,
+      powerPreference: "high-performance",
+    });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    el.appendChild(renderer.domElement);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x7b8792, 2));
+    const key = new THREE.DirectionalLight(0xffffff, 3);
+    key.position.set(4, 7, 6);
+    scene.add(key);
+    const fill = new THREE.DirectionalLight(0xb9d8ff, 1.2);
+    fill.position.set(-5, 2, -4);
+    scene.add(fill);
+    const root = new THREE.Group();
+    root.scale.setScalar(0.88);
+    root.position.y = -0.45;
+    scene.add(root);
+    const entrance = gsap.timeline();
+    entrance
+      .to(root.position, { y: 0, duration: 0.85, ease: "power3.out" })
+      .to(
+        root.scale,
+        { x: 1, y: 1, z: 1, duration: 0.85, ease: "power3.out" },
+        0,
+      );
+    const cubies = [],
+      dark = new THREE.MeshPhysicalMaterial({
+        color: COLORS.black,
+        roughness: 0.28,
+        metalness: 0.08,
+        clearcoat: 0.5,
+      });
+    const faces = [
+      [[1, 0, 0], COLORS.red],
+      [[-1, 0, 0], COLORS.orange],
+      [[0, 1, 0], COLORS.white],
+      [[0, -1, 0], COLORS.yellow],
+      [[0, 0, 1], COLORS.green],
+      [[0, 0, -1], COLORS.blue],
+    ];
+    const stickers = [];
+    for (let x = -1; x <= 1; x++)
+      for (let y = -1; y <= 1; y++)
+        for (let z = -1; z <= 1; z++) {
+          const body = new THREE.Mesh(
+            new THREE.BoxGeometry(0.96, 0.96, 0.96),
+            dark,
+          );
+          body.position.set(x, y, z);
+          root.add(body);
+          faces.forEach(([n, c], fi) => {
+            if (x * n[0] + y * n[1] + z * n[2] < 1) return;
+            const sticker = new THREE.Mesh(
+              new THREE.BoxGeometry(0.78, 0.78, 0.025),
+              new THREE.MeshPhysicalMaterial({
+                color: c,
+                roughness: 0.24,
+                metalness: 0.02,
+                clearcoat: 0.8,
+              }),
+            );
+            sticker.position.set(n[0] * 0.493, n[1] * 0.493, n[2] * 0.493);
+            sticker.quaternion.setFromUnitVectors(
+              new THREE.Vector3(0, 0, 1),
+              new THREE.Vector3(...n),
+            );
+            body.add(sticker);
+            let f, idx, row, col;
+            if (fi === 2) {
+              f = 0;
+              row = 1 - z;
+              col = x + 1;
+            } else if (fi === 0) {
+              f = 1;
+              row = 1 - y;
+              col = 1 - z;
+            } else if (fi === 4) {
+              f = 2;
+              row = 1 - y;
+              col = x + 1;
+            } else if (fi === 3) {
+              f = 3;
+              row = z + 1;
+              col = x + 1;
+            } else if (fi === 1) {
+              f = 4;
+              row = 1 - y;
+              col = z + 1;
+            } else {
+              f = 5;
+              row = 1 - y;
+              col = 1 - x;
+            }
+            stickers.push({ mesh: sticker, index: f * 9 + row * 3 + col });
+          });
+          cubies.push({ body, home: new THREE.Vector3(x, y, z) });
+        }
+    const resize = () => {
+      camera.aspect = el.clientWidth / el.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(el.clientWidth, el.clientHeight);
+    };
+    const ro = new ResizeObserver(resize);
+    ro.observe(el);
+    resize();
+    let raf;
+    const draw = () => {
+      raf = requestAnimationFrame(draw);
+      renderer.render(scene, camera);
+    };
+    draw();
+    let drag;
+    const down = (e) => {
+        drag = [e.clientX, e.clientY];
+        renderer.domElement.setPointerCapture(e.pointerId);
+      },
+      move = (e) => {
+        if (drag) {
+          root.rotation.y += (e.clientX - drag[0]) * 0.008;
+          root.rotation.x += (e.clientY - drag[1]) * 0.008;
+          drag = [e.clientX, e.clientY];
+        }
+      },
+      up = () => (drag = null);
+    renderer.domElement.addEventListener("pointerdown", down);
+    renderer.domElement.addEventListener("pointermove", move);
+    renderer.domElement.addEventListener("pointerup", up);
+    api.current = { root, cubies, stickers };
+    return () => {
+      entrance.kill();
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+      renderer.dispose();
+      root.traverse((o) => {
+        o.geometry?.dispose();
+        if (o.material) o.material.dispose();
+      });
+      renderer.domElement.removeEventListener("pointerdown", down);
+      renderer.domElement.removeEventListener("pointermove", move);
+      renderer.domElement.removeEventListener("pointerup", up);
+      el.removeChild(renderer.domElement);
+    };
+  }, []);
+  useEffect(() => {
+    if (!api.current || moveName) return;
+    api.current.stickers.forEach(({ mesh, index }) => {
+      const code = stateString[index];
+      mesh.material.color.setHex(COLORS[COLOR_NAMES[code]] ?? COLORS.black);
+    });
+  }, [stateString, moveName]);
+  useEffect(() => {
+    if (!api.current || !moveName) return;
+    turnQueue.current.push(...moveName.split(/\s+/).filter(Boolean));
+    if (isTurning.current) return;
+    isTurning.current = true;
+    const turn = () => {
+      const name = turnQueue.current.shift();
+      if (!name) {
+        isTurning.current = false;
+        return;
+      }
+      const face = name[0],
+        layer = { U: 1, D: -1, R: 1, L: -1, F: 1, B: -1 }[face],
+        axis = { U: "y", D: "y", R: "x", L: "x", F: "z", B: "z" }[face],
+        amount = name.endsWith("2") ? 2 : 1,
+        prime = name.includes("'"),
+        sign = (layer === 1 ? -1 : 1) * (prime ? -1 : 1),
+        pivot = new THREE.Group(),
+        { root, cubies } = api.current;
+      root.add(pivot);
+      // Reparent the selected slice around one shared pivot, then snap it back to
+      // the integer grid to prevent drift across repeated quarter turns.
+      const selected = cubies.filter(
+        (c) => Math.round(c.body.position[axis]) === layer,
+      );
+      selected.forEach((c) => pivot.attach(c.body));
+      const started = performance.now(),
+        duration = 420 / amount;
+      const frame = (now) => {
+        const p = Math.min((now - started) / duration, 1),
+          ease = 1 - Math.pow(1 - p, 4);
+        pivot.rotation[axis] = ((sign * Math.PI) / 2) * amount * ease;
+        if (p < 1) requestAnimationFrame(frame);
+        else {
+          pivot.updateMatrixWorld(true);
+          selected.forEach((c) => {
+            root.attach(c.body);
+            c.body.position.set(
+              Math.round(c.body.position.x),
+              Math.round(c.body.position.y),
+              Math.round(c.body.position.z),
+            );
+            c.body.rotation.set(
+              (Math.round(c.body.rotation.x / (Math.PI / 2)) * Math.PI) / 2,
+              (Math.round(c.body.rotation.y / (Math.PI / 2)) * Math.PI) / 2,
+              (Math.round(c.body.rotation.z / (Math.PI / 2)) * Math.PI) / 2,
+            );
+          });
+          root.remove(pivot);
+          turn();
+        }
+      };
+      requestAnimationFrame(frame);
+    };
+    turn();
+  }, [moveSignal]);
+  useEffect(() => {
+    api.current?.cubies.forEach((c) =>
+      c.body.position.lerp(
+        c.home.clone().multiplyScalar(1 + exploded * 0.26),
+        0.45,
+      ),
+    );
+  }, [exploded]);
+  return (
+    <div
+      className="cube-canvas"
+      ref={host}
+      aria-label="Cubo mágico tridimensional; arraste para orbitar"
+    />
+  );
 }
