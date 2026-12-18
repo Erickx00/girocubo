@@ -1,6 +1,6 @@
 # Relatório local de revisão do girocubo
 
-Gerado em: 2026-12-18T00:26:02.604Z
+Gerado em: 2026-12-18T00:45:51.978Z
 Escopo: inspeção estática dos arquivos; nenhuma alteração automática foi aplicada.
 
 ## Verificações
@@ -14,6 +14,8 @@ Escopo: inspeção estática dos arquivos; nenhuma alteração automática foi a
 - PASSOU — Exemplo oferece voltar, reproduzir, avançar e reiniciar
 - PASSOU — Exemplo usa estado isolado do cubo pessoal
 - PASSOU — Destaque da etapa chega ao componente Three.js
+- PASSOU — Cruz branca destaca as arestas e suas cores laterais
+- PASSOU — Exemplo concluído destaca o cubo inteiro
 - PASSOU — Destaque visual não altera estado lógico
 - PASSOU — Animações de giros usam fila
 - PASSOU — Comando de revisão está disponível

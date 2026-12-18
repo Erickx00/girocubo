@@ -65,6 +65,18 @@ const checks = [
       /highlightIndices = \[\]/.test(cube),
   ],
   [
+    "Cruz branca destaca as arestas e suas cores laterais",
+    /WHITE_CROSS_HIGHLIGHTS/.test(engine) &&
+      /step === 0\s*\?\s*WHITE_CROSS_HIGHLIGHTS/.test(app),
+  ],
+  [
+    "Exemplo concluído destaca o cubo inteiro",
+    /ALL_STICKER_HIGHLIGHTS/.test(engine) &&
+      /demoCursor === EXAMPLE_SOLUTION\.length\s*\?\s*ALL_STICKER_HIGHLIGHTS/.test(
+        app,
+      ),
+  ],
+  [
     "Destaque visual não altera estado lógico",
     /highlightIndices/.test(cube) && !/setFacelets.*highlight/i.test(app),
   ],

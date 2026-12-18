@@ -1111,6 +1111,14 @@ footer {
 .guided-current-move {
   color: var(--orange);
 }
+.guided-current-move.is-solved {
+  padding: 6px 9px;
+  border: 1px solid #a4cfb4;
+  border-radius: 999px;
+  background: #edf7f0;
+  color: #246845;
+  box-shadow: 0 0 16px rgb(83 178 125 / 22%);
+}
 .highlight-legend {
   display: flex;
   gap: 18px;

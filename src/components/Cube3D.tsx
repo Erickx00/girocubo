@@ -54,7 +54,9 @@ export default function Cube3D({
   const host = useRef<HTMLDivElement>(null),
     api = useRef<CubeApi | null>(null),
     turnQueue = useRef<Move[]>([]),
-    isTurning = useRef(false);
+    isTurning = useRef(false),
+    latestState = useRef(stateString);
+  latestState.current = stateString;
   useEffect(() => {
     const el = host.current;
     if (!el) return;
@@ -246,7 +248,7 @@ export default function Cube3D({
       mesh.material.emissive.setHex(highlighted ? base : COLORS.black);
       gsap.to(mesh.material, {
         opacity: highlighted ? 1 : 0.58,
-        emissiveIntensity: highlighted ? 0.42 : 0,
+        emissiveIntensity: highlighted ? 1 : 0,
         duration: 0.32,
         ease: "power2.out",
       });
@@ -261,6 +263,17 @@ export default function Cube3D({
     const turn = () => {
       const name = turnQueue.current.shift();
       if (!name) {
+        // Keep the logical facelet model authoritative after a turn sequence.
+        // Repaint the face slots from its latest state to avoid visual drift
+        // when users jump quickly between tutorial steps.
+        cubeApi.cubies.forEach(({ body, home }) => {
+          body.position.copy(home);
+          body.rotation.set(0, 0, 0);
+        });
+        cubeApi.stickers.forEach(({ mesh, index }) => {
+          const code = latestState.current[index];
+          mesh.material.color.setHex(COLORS[COLOR_NAMES[code]] ?? COLORS.black);
+        });
         isTurning.current = false;
         return;
       }

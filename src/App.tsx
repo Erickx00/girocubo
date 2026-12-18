@@ -18,6 +18,8 @@ import {
   EXAMPLE_STATE,
   EXAMPLE_SOLUTION,
   EXAMPLE_STAGES,
+  WHITE_CROSS_HIGHLIGHTS,
+  ALL_STICKER_HIGHLIGHTS,
   MOVES,
   SOLVED,
   FACE_ORDER,
@@ -100,22 +102,28 @@ export default function App() {
   );
   const demoStage = EXAMPLE_STAGES[demoStep];
   const current = STEPS[step];
-  const lessonHighlights = current.moves.flatMap((move) => {
-    const faceIndex = FACE_ORDER.indexOf(move[0] as Face);
-    return faceIndex < 0
-      ? []
-      : Array.from({ length: 9 }, (_, i) => faceIndex * 9 + i);
-  });
+  const lessonHighlights =
+    step === 0
+      ? WHITE_CROSS_HIGHLIGHTS
+      : current.moves.flatMap((move) => {
+          const faceIndex = FACE_ORDER.indexOf(move[0] as Face);
+          return faceIndex < 0
+            ? []
+            : Array.from({ length: 9 }, (_, i) => faceIndex * 9 + i);
+        });
   const changeStep = (next: number) => {
     setStep(next);
     playUiSound("advance", !mute);
   };
-  const demoHighlights = demoStage.moves.flatMap((move) => {
-    const faceIndex = FACE_ORDER.indexOf(move[0] as Face);
-    return faceIndex < 0
-      ? []
-      : Array.from({ length: 9 }, (_, i) => faceIndex * 9 + i);
-  });
+  const demoHighlights =
+    demoCursor === EXAMPLE_SOLUTION.length
+      ? ALL_STICKER_HIGHLIGHTS
+      : demoStage.moves.flatMap((move) => {
+          const faceIndex = FACE_ORDER.indexOf(move[0] as Face);
+          return faceIndex < 0
+            ? []
+            : Array.from({ length: 9 }, (_, i) => faceIndex * 9 + i);
+        });
   const moveDemoTo = async (nextCursor: number): Promise<void> => {
     const bounded = Math.max(0, Math.min(EXAMPLE_SOLUTION.length, nextCursor));
     const previous = demoCursorRef.current;
@@ -622,8 +630,14 @@ export default function App() {
             <span>
               ESTADO {demoCursor} / {EXAMPLE_SOLUTION.length}
             </span>
-            <span className="guided-current-move">
-              {demoCursor ? EXAMPLE_SOLUTION[demoCursor - 1] : "PRONTO"}
+            <span
+              className={`guided-current-move ${demoCursor === EXAMPLE_SOLUTION.length ? "is-solved" : ""}`}
+            >
+              {demoCursor === EXAMPLE_SOLUTION.length
+                ? "CUBO RESOLVIDO ✦"
+                : demoCursor
+                  ? EXAMPLE_SOLUTION[demoCursor - 1]
+                  : "PRONTO"}
             </span>
           </div>
           <Cube3D

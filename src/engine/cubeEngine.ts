@@ -42,6 +42,12 @@ export function isMove(value: string): value is Move {
   return MOVES.includes(value as Move);
 }
 export const SOLVED = FACE_ORDER.map((f) => f.repeat(9)).join("");
+// Four white edge stickers plus the four matching side stickers (U, R, F, D, L, B facelet order).
+export const WHITE_CROSS_HIGHLIGHTS = [1, 3, 5, 7, 10, 19, 37, 46];
+export const ALL_STICKER_HIGHLIGHTS = Array.from(
+  { length: 54 },
+  (_, index) => index,
+);
 export const EXAMPLE_SCRAMBLE = "R U R' U' F2 D L2 B' U2";
 export const EXAMPLE_SOLUTION: Move[] = [
   "U2",
