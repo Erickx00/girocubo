@@ -19,6 +19,14 @@ npm run dev
 | `npm run build`     | Verificar tipos e gerar a versão de produção em dist                                                         |
 | `npm run preview`   | Servir a versão compilada                                                                                    |
 
+## Publicação na Vercel
+
+1. Entre na [Vercel](https://vercel.com/new) com GitHub e importe o repositório privado [Erickx00/girocubo](https://github.com/Erickx00/girocubo). Se ele não aparecer, conceda acesso ao aplicativo Vercel no GitHub para esse repositório.
+2. Mantenha a raiz do projeto em `./` e a branch de produção em `main`. O arquivo [vercel.json](vercel.json) define Vite, instalação com `npm ci`, build com `npm run build` e saída em `dist`. O site não precisa de variáveis de ambiente.
+3. Selecione **Deploy** e abra o endereço gerado. Confira o cubo 3D, as aulas e o botão **Validar e resolver**.
+
+Com a integração Git ativa, novos pushes em `main` iniciam um deploy de produção. Outras branches geram prévias. Para investigar falhas, consulte **Deployments** e abra o log da compilação.
+
 ## Como funciona
 
 - O laboratório e o editor compartilham o cubo de trabalho em `components/Workbench.tsx`. Alterar uma peça ou girar uma face cancela qualquer cálculo pendente e descarta a solução anterior. O cubo dura enquanto a página está aberta. Somente a preferência de som persiste no navegador.
