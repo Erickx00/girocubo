@@ -1,40 +1,36 @@
 # girocubo
 
-Landing page em React para aprender o método de camadas do cubo 3×3.
+Site em React e TypeScript para aprender a montar o cubo mágico 3×3.
 
-## Rodar localmente
+## Desenvolvimento
 
-```bash
-npm install
+Use Node.js 22.18+ ou 24+ para que os scripts possam importar TypeScript diretamente. A aplicação foi verificada com Node.js 26.
+
+```sh
+npm ci
 npm run dev
 ```
 
-Gerar build de produção com `npm run build` e visualizar com `npm run preview`.
+| Comando             | Finalidade                                                                                                   |
+| ------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `npm run typecheck` | Verificar TypeScript estrito                                                                                 |
+| `npm test`          | Exercitar os giros, o exemplo, os objetivos das aulas e posições inválidas                                   |
+| `npm run review`    | Gerar [relatório local](reports/review-latest.md) com verificações do motor e inspeção estática da interface |
+| `npm run build`     | Verificar tipos e gerar a versão de produção em dist                                                         |
+| `npm run preview`   | Servir a versão compilada                                                                                    |
 
-## Pastas e arquivos
+## Como funciona
 
-- `src/App.tsx` — landing page, navegação, laboratório de giros e tutorial.
-- `src/components/Cube3D.tsx` — cena Three.js, materiais, luzes, órbita por arraste e giros de camada.
-- `src/engine/cubeEngine.ts` — tipos do cubo, notação e conteúdo dos passos.
-- `src/engine/uiAudio.ts` — efeitos sonoros curtos com Web Audio API.
-- `src/styles.css` — direção visual, responsividade e preferência por movimento reduzido.
-- `src/types/cubejs.d.ts` — contrato tipado local para a biblioteca `cubejs`, que não publica definições TypeScript.
-- `scripts/review.mjs` — revisor local de contratos estáticos; gera relatório sem editar o app.
+- O laboratório e o editor compartilham o cubo de trabalho em `components/Workbench.tsx`. Alterar uma peça ou girar uma face cancela qualquer cálculo pendente e descarta a solução anterior. O cubo dura enquanto a página está aberta. Somente a preferência de som persiste no navegador.
+- As aulas e o exemplo têm estados próprios em `components/Lessons.tsx`. O seletor em `components/Stepper.tsx` adapta o indicador do [Stepper do React Bits](https://reactbits.dev/components/stepper) para o tema e os controles do projeto. Lucide fornece os ícones.
+- `hooks/usePlayback.ts` deriva a posição visual do estado inicial e do índice na sequência. Um avanço ou retorno anima um giro. Saltar entre posições distantes exibe o destino diretamente.
+- `engine/cubeEngine.ts` usa a ordem URFDLB do cubejs. Os estados iniciais das aulas são calculados de trás para frente a partir do cubo montado. Na terceira aula o amarelo fica para cima. Essas demonstrações são casos específicos do método. Para um embaralhamento arbitrário, use **Meu cubo**.
+- O editor valida contagem, centros, peças, orientações e paridade. `engine/solver.worker.ts` executa a busca localmente e confere a sequência antes de entregá-la. A solução do cubejs pode seguir outro caminho que o método de camadas.
+- `components/Cube3D.tsx` carrega `engine/cubeScene.ts` ao se aproximar da tela. O Three.js desenha sob demanda. Na ausência de WebGL 2, uma grade mostra as seis faces. Arraste ou use as setas com o cubo em foco. Home restaura a visão.
+- O site usa GSAP para as transições e Web Audio para os sons. A fonte Manrope é distribuída localmente por Fontsource.
 
-## Dependências
+## Verificação manual
 
-React, Three.js, GSAP, `@gsap/react`, Vite e Lucide React.
+Abra a página em tela estreita e larga. Confira o menu com Tab e Escape. Gire R no laboratório e use **Resolver este cubo**. Teste voltar, reiniciar e reproduzir. Edite um adesivo para conferir o aviso de contagem. No método, conclua a cruz branca e confira as quatro laterais. No exemplo, alterne pausa e avanços rápidos e confira se as faces ficam uniformes ao final. Repita com a preferência de movimento reduzido.
 
-O código da aplicação está em TypeScript estrito. Rode `npm run typecheck` para validar tipos; `npm run build` também executa essa verificação antes da compilação.
-
-O agrupamento para um giro seleciona as peças pela coordenada da camada, anima um pivô temporário e encaixa as coordenadas na grade ao terminar. O ScrollTrigger anima camadas de DOM da página; o canvas Three.js mantém seu próprio ciclo de renderização, sem disputar transforms CSS.
-
-O modelo foi reconstruído proceduralmente a partir das referências: corpo preto, stickers coloridos arredondados e acabamento brilhante. As imagens mostram orientações de cores diferentes; a cena usa a disposição padrão: branco/amarelo, verde/azul e vermelho/laranja opostos.
-
-## Revisão manual
-
-Execute `npm run review` para gerar `reports/review-latest.md`. O revisor é local, determinístico e somente leitura sobre o código; não aplica correções. Ele verifica contratos de áudio, exemplo, destaque e fila de movimentos. Não substitui testes em navegador nem revisão visual, e não usa IA ou serviços externos.
-
-## Exemplo e áudio
-
-A seção “Exemplo guiado” usa um embaralhamento conhecido e uma sequência inversa validada, isolados do estado em “Meu cubo”. O botão de som guarda a escolha no armazenamento local do navegador; os tons curtos são sintetizados com Web Audio API, sem arquivos ou dependências adicionais.
+O revisor funciona apenas quando chamado, termina ao gerar o relatório e não altera o código. Uma divergência de inspeção estática requer reprodução no navegador.

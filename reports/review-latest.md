@@ -1,29 +1,29 @@
 # Relatório local de revisão do girocubo
 
-Gerado em: 2026-12-18T00:45:51.978Z
-Escopo: inspeção estática dos arquivos; nenhuma alteração automática foi aplicada.
+Gerado em: 2026-12-18T12:20:16.230Z
+Escopo: verificação do motor e inspeção estática da interface. Nenhuma correção automática.
 
 ## Verificações
 
 - PASSOU — Preferência de áudio persistida
-- PASSOU — Sons respeitam o estado do controle
-- PASSOU — Exemplo de cubo resolve até o estado padrão
-- PASSOU — Validador checa tamanho e centros
-- PASSOU — Validador rejeita contagem inválida
-- PASSOU — Exemplo válido está declarado
-- PASSOU — Exemplo oferece voltar, reproduzir, avançar e reiniciar
-- PASSOU — Exemplo usa estado isolado do cubo pessoal
-- PASSOU — Destaque da etapa chega ao componente Three.js
-- PASSOU — Cruz branca destaca as arestas e suas cores laterais
-- PASSOU — Exemplo concluído destaca o cubo inteiro
-- PASSOU — Destaque visual não altera estado lógico
-- PASSOU — Animações de giros usam fila
-- PASSOU — Comando de revisão está disponível
-- PASSOU — Aplicação migrada para TypeScript
+- PASSOU — Sons respeitam o controle
+- PASSOU — Exemplo resolve o embaralhamento
+- PASSOU — Exemplo passa pela validação física
+- PASSOU — Tamanho e centros são validados
+- PASSOU — Contagem inválida é rejeitada
+- PASSOU — Controles de reprodução disponíveis
+- PASSOU — Aulas e exemplo usam sequências próprias
+- PASSOU — Destaques chegam ao modelo
+- PASSOU — Cruz alinhada com os centros
+- PASSOU — Conclusão ilumina todos os adesivos
+- PASSOU — Giros rápidos finalizam a animação anterior
+- PASSOU — Solucionador verifica o resultado antes de exibi-lo
+- PASSOU — Revisão e testes disponíveis
+- PASSOU — Verificação de TypeScript disponível
 
-## Problemas confirmados
+## Itens para confirmar manualmente
 
-Nenhum problema confirmado pelas verificações estáticas desta execução.
+Nenhuma divergência detectada nos contratos avaliados.
 
 ## Sugestões (não são bugs confirmados)
 

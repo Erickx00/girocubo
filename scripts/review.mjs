@@ -4,94 +4,101 @@ import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const read = (path) => readFile(resolve(root, path), "utf8");
-const [app, cube, engine, audio, packageJson] = await Promise.all([
-  read("src/App.tsx"),
-  read("src/components/Cube3D.tsx"),
-  read("src/engine/cubeEngine.ts"),
-  read("src/engine/uiAudio.ts"),
-  read("package.json").then(JSON.parse),
-]);
-const { default: Cube } = await import("cubejs");
-const exampleState =
-  engine.match(/export const EXAMPLE_STATE\s*=\s*"([A-Z]+)"/)?.[1] ?? "";
-const solutionMatch = engine.match(
-  /EXAMPLE_SOLUTION: Move\[\]\s*=\s*\[([\s\S]*?)\]/,
-);
-const exampleSolution = [
-  ...(solutionMatch?.[1] ?? "").matchAll(/"([^\"]+)"/g),
-].map((match) => match[1]);
-const solved = ["U", "R", "F", "D", "L", "B"]
-  .map((face) => face.repeat(9))
-  .join("");
-const invalidCountState = solved.slice(0, -1) + "U";
-const hasInvalidColorCount = ["U", "R", "F", "D", "L", "B"].some(
-  (face) =>
-    [...invalidCountState].filter((color) => color === face).length !== 9,
-);
-
+const [app, scene, lessons, player, playback, workbench, worker, packageJson] =
+  await Promise.all([
+    read("src/App.tsx"),
+    read("src/engine/cubeScene.ts"),
+    read("src/components/Lessons.tsx"),
+    read("src/components/Playback.tsx"),
+    read("src/hooks/usePlayback.ts"),
+    read("src/components/Workbench.tsx"),
+    read("src/engine/solver.worker.ts"),
+    read("package.json").then(JSON.parse),
+  ]);
+const {
+  EXAMPLE_STATE,
+  EXAMPLE_SOLUTION,
+  SOLVED,
+  applyMoves,
+  validateFacelets,
+  LESSONS,
+  lessonHighlights,
+  ALL_STICKER_HIGHLIGHTS,
+} = await import("../src/engine/cubeEngine.ts");
+const cross = applyMoves(LESSONS[0].start, LESSONS[0].moves);
+const lit = lessonHighlights(0, cross);
+const swappedCenters = [...SOLVED];
+[swappedCenters[4], swappedCenters[13]] = ["R", "U"];
 const checks = [
-  ["Preferência de áudio persistida", /girocubo-sound/.test(app)],
   [
-    "Sons respeitam o estado do controle",
-    /playUiSound\("turn", !mute\)/.test(app),
+    "Preferência de áudio persistida",
+    app.includes("girocubo-sound") && app.includes("localStorage.setItem"),
   ],
   [
-    "Exemplo de cubo resolve até o estado padrão",
-    Cube.fromString(exampleState).move(exampleSolution.join(" ")).isSolved(),
+    "Sons respeitam o controle",
+    /playUiSound\("turn",\s*sound\)/.test(workbench) &&
+      /playUiSound\("turn",\s*sound\)/.test(playback),
   ],
   [
-    "Validador checa tamanho e centros",
-    /s\.length !== 54/.test(engine) && /s\[i \* 9 \+ 4\] !== f/.test(engine),
+    "Exemplo resolve o embaralhamento",
+    applyMoves(EXAMPLE_STATE, EXAMPLE_SOLUTION) === SOLVED,
+  ],
+  ["Exemplo passa pela validação física", !validateFacelets(EXAMPLE_STATE)],
+  [
+    "Tamanho e centros são validados",
+    Boolean(
+      validateFacelets("") &&
+      validateFacelets(swappedCenters.join("")).includes("centro"),
+    ),
   ],
   [
-    "Validador rejeita contagem inválida",
-    /n !== 9/.test(engine) && hasInvalidColorCount,
+    "Contagem inválida é rejeitada",
+    Boolean(validateFacelets(SOLVED.slice(1) + "D")),
   ],
   [
-    "Exemplo válido está declarado",
-    Boolean(exampleState && exampleSolution.length),
+    "Controles de reprodução disponíveis",
+    ["Voltar", "Reiniciar", "Pausar", "Avançar", "Reproduzir"].every((label) =>
+      player.includes(label),
+    ),
   ],
   [
-    "Exemplo oferece voltar, reproduzir, avançar e reiniciar",
-    /moveDemoTo\(0\)/.test(app) && /setDemoPlaying\(!?false\)/.test(app),
+    "Aulas e exemplo usam sequências próprias",
+    /usePlayback\(\s*current.start/.test(lessons) &&
+      /usePlayback\(\s*EXAMPLE_STATE/.test(lessons),
   ],
   [
-    "Exemplo usa estado isolado do cubo pessoal",
-    /demoFacelets/.test(app) && /demoSignal/.test(app),
+    "Destaques chegam ao modelo",
+    lessons.includes("highlightIndices={highlights}") &&
+      scene.includes("view.highlightIndices"),
   ],
   [
-    "Destaque da etapa chega ao componente Three.js",
-    /highlightIndices=\{demoHighlights\}/.test(app) &&
-      /highlightIndices = \[\]/.test(cube),
+    "Cruz alinhada com os centros",
+    [1, 3, 4, 5, 7, 10, 19, 37, 46].every(
+      (i) => lit.includes(i) && cross[i] === SOLVED[i],
+    ),
   ],
   [
-    "Cruz branca destaca as arestas e suas cores laterais",
-    /WHITE_CROSS_HIGHLIGHTS/.test(engine) &&
-      /step === 0\s*\?\s*WHITE_CROSS_HIGHLIGHTS/.test(app),
+    "Conclusão ilumina todos os adesivos",
+    lessons.includes("ALL_STICKER_HIGHLIGHTS") &&
+      new Set(ALL_STICKER_HIGHLIGHTS).size === 54,
   ],
   [
-    "Exemplo concluído destaca o cubo inteiro",
-    /ALL_STICKER_HIGHLIGHTS/.test(engine) &&
-      /demoCursor === EXAMPLE_SOLUTION\.length\s*\?\s*ALL_STICKER_HIGHLIGHTS/.test(
-        app,
-      ),
+    "Giros rápidos finalizam a animação anterior",
+    scene.includes("active?.progress(1)"),
   ],
   [
-    "Destaque visual não altera estado lógico",
-    /highlightIndices/.test(cube) && !/setFacelets.*highlight/i.test(app),
-  ],
-  ["Animações de giros usam fila", /turnQueue\.current\.push/.test(cube)],
-  [
-    "Comando de revisão está disponível",
-    typeof packageJson.scripts?.review === "string",
+    "Solucionador verifica o resultado antes de exibi-lo",
+    worker.includes("isMove") && worker.includes("!== SOLVED"),
   ],
   [
-    "Aplicação migrada para TypeScript",
-    /tsc --noEmit/.test(packageJson.scripts?.typecheck ?? "") &&
-      !/\.jsx?"/.test(app),
+    "Revisão e testes disponíveis",
+    Boolean(packageJson.scripts.review && packageJson.scripts.test),
+  ],
+  [
+    "Verificação de TypeScript disponível",
+    packageJson.scripts.typecheck.includes("tsc --noEmit"),
   ],
 ];
-
 const confirmed = checks
   .filter(([, passed]) => !passed)
   .map(([title]) => ({
@@ -124,7 +131,7 @@ const lines = [
   "# Relatório local de revisão do girocubo",
   "",
   `Gerado em: ${new Date().toISOString()}`,
-  "Escopo: inspeção estática dos arquivos; nenhuma alteração automática foi aplicada.",
+  "Escopo: verificação do motor e inspeção estática da interface. Nenhuma correção automática.",
   "",
   "## Verificações",
   "",
@@ -132,7 +139,7 @@ const lines = [
     ([name, passed]) => `- ${passed ? "PASSOU" : "REVISAR"} — ${name}`,
   ),
   "",
-  "## Problemas confirmados",
+  "## Itens para confirmar manualmente",
   "",
   ...(confirmed.length
     ? confirmed.flatMap((item, index) => [
@@ -144,10 +151,7 @@ const lines = [
         `- Correção sugerida: ${item.fix}`,
         "",
       ])
-    : [
-        "Nenhum problema confirmado pelas verificações estáticas desta execução.",
-        "",
-      ]),
+    : ["Nenhuma divergência detectada nos contratos avaliados.", ""]),
   "## Sugestões (não são bugs confirmados)",
   "",
   ...opportunities.flatMap((item, index) => [
@@ -172,3 +176,4 @@ console.log(`Relatório escrito em ${report}`);
 console.log(
   `${checks.filter(([, passed]) => passed).length}/${checks.length} verificações passaram.`,
 );
+if (confirmed.length) process.exitCode = 1;
