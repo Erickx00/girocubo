@@ -1,6 +1,6 @@
 # Relatório local de revisão do girocubo
 
-Gerado em: 2026-12-18T00:04:31.757Z
+Gerado em: 2026-12-18T00:26:02.604Z
 Escopo: inspeção estática dos arquivos; nenhuma alteração automática foi aplicada.
 
 ## Verificações
@@ -8,7 +8,7 @@ Escopo: inspeção estática dos arquivos; nenhuma alteração automática foi a
 - PASSOU — Preferência de áudio persistida
 - PASSOU — Sons respeitam o estado do controle
 - PASSOU — Exemplo de cubo resolve até o estado padrão
-- PASSOU — Validador aceita o cubo resolvido
+- PASSOU — Validador checa tamanho e centros
 - PASSOU — Validador rejeita contagem inválida
 - PASSOU — Exemplo válido está declarado
 - PASSOU — Exemplo oferece voltar, reproduzir, avançar e reiniciar
@@ -17,6 +17,7 @@ Escopo: inspeção estática dos arquivos; nenhuma alteração automática foi a
 - PASSOU — Destaque visual não altera estado lógico
 - PASSOU — Animações de giros usam fila
 - PASSOU — Comando de revisão está disponível
+- PASSOU — Aplicação migrada para TypeScript
 
 ## Problemas confirmados
 

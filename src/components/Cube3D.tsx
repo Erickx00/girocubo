@@ -1,21 +1,64 @@
-import React, { useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { gsap } from "gsap";
-import { COLORS, COLOR_NAMES } from "../engine/cubeEngine.js";
+import {
+  COLORS,
+  COLOR_NAMES,
+  isMove,
+  type Face,
+  type Move,
+} from "../engine/cubeEngine";
+interface Cube3DProps {
+  moveSignal?: number;
+  moveName?: string;
+  exploded?: number;
+  highlightIndices?: number[];
+  stateString?: string;
+}
+interface Cubie {
+  body: THREE.Mesh<THREE.BoxGeometry, THREE.MeshPhysicalMaterial>;
+  home: THREE.Vector3;
+}
+interface Sticker {
+  mesh: THREE.Mesh<THREE.BoxGeometry, THREE.MeshPhysicalMaterial>;
+  index: number;
+}
+interface CubeApi {
+  root: THREE.Group;
+  cubies: Cubie[];
+  stickers: Sticker[];
+}
+const FACE_LAYER: Record<Face, number> = {
+  U: 1,
+  D: -1,
+  R: 1,
+  L: -1,
+  F: 1,
+  B: -1,
+};
+const FACE_AXIS: Record<Face, "x" | "y" | "z"> = {
+  U: "y",
+  D: "y",
+  R: "x",
+  L: "x",
+  F: "z",
+  B: "z",
+};
 export default function Cube3D({
   moveSignal = 0,
   moveName = "",
   exploded = 0,
   highlightIndices = [],
   stateString = "UUUUUUUUURRRRRRRRRFFFFFFFFFDDDDDDDDDLLLLLLLLLBBBBBBBBB",
-}) {
-  const host = useRef(null),
-    api = useRef(null),
-    turnQueue = useRef([]),
+}: Cube3DProps) {
+  const host = useRef<HTMLDivElement>(null),
+    api = useRef<CubeApi | null>(null),
+    turnQueue = useRef<Move[]>([]),
     isTurning = useRef(false);
   useEffect(() => {
-    const el = host.current,
-      scene = new THREE.Scene(),
+    const el = host.current;
+    if (!el) return;
+    const scene = new THREE.Scene(),
       camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
     camera.position.set(6, 5, 7);
     camera.lookAt(0, 0, 0);
@@ -59,14 +102,14 @@ export default function Cube3D({
       delay: 0.9,
       paused: reduceMotion,
     });
-    const cubies = [],
+    const cubies: Cubie[] = [],
       dark = new THREE.MeshPhysicalMaterial({
         color: COLORS.black,
         roughness: 0.28,
         metalness: 0.08,
         clearcoat: 0.5,
       });
-    const faces = [
+    const faces: Array<[THREE.Vector3Tuple, number]> = [
       [[1, 0, 0], COLORS.red],
       [[-1, 0, 0], COLORS.orange],
       [[0, 1, 0], COLORS.white],
@@ -74,7 +117,7 @@ export default function Cube3D({
       [[0, 0, 1], COLORS.green],
       [[0, 0, -1], COLORS.blue],
     ];
-    const stickers = [];
+    const stickers: Sticker[] = [];
     for (let x = -1; x <= 1; x++)
       for (let y = -1; y <= 1; y++)
         for (let z = -1; z <= 1; z++) {
@@ -105,7 +148,7 @@ export default function Cube3D({
               new THREE.Vector3(...n),
             );
             body.add(sticker);
-            let f, idx, row, col;
+            let f: number, row: number, col: number;
             if (fi === 2) {
               f = 0;
               row = 1 - z;
@@ -143,18 +186,18 @@ export default function Cube3D({
     const ro = new ResizeObserver(resize);
     ro.observe(el);
     resize();
-    let raf;
+    let raf = 0;
     const draw = () => {
       raf = requestAnimationFrame(draw);
       renderer.render(scene, camera);
     };
     draw();
-    let drag;
-    const down = (e) => {
+    let drag: [number, number] | null = null;
+    const down = (e: PointerEvent) => {
         drag = [e.clientX, e.clientY];
         renderer.domElement.setPointerCapture(e.pointerId);
       },
-      move = (e) => {
+      move = (e: PointerEvent) => {
         if (drag) {
           root.rotation.y += (e.clientX - drag[0]) * 0.008;
           root.rotation.x += (e.clientY - drag[1]) * 0.008;
@@ -172,9 +215,13 @@ export default function Cube3D({
       cancelAnimationFrame(raf);
       ro.disconnect();
       renderer.dispose();
-      root.traverse((o) => {
-        o.geometry?.dispose();
-        if (o.material) o.material.dispose();
+      root.traverse((object) => {
+        if (object instanceof THREE.Mesh) {
+          object.geometry.dispose();
+          if (Array.isArray(object.material))
+            object.material.forEach((material) => material.dispose());
+          else object.material.dispose();
+        }
       });
       renderer.domElement.removeEventListener("pointerdown", down);
       renderer.domElement.removeEventListener("pointermove", move);
@@ -190,9 +237,10 @@ export default function Cube3D({
     });
   }, [stateString, moveName]);
   useEffect(() => {
-    if (!api.current) return;
+    const cubeApi = api.current;
+    if (!cubeApi) return;
     const selected = new Set(highlightIndices);
-    api.current.stickers.forEach(({ mesh, index }) => {
+    cubeApi.stickers.forEach(({ mesh, index }) => {
       const base = COLORS[COLOR_NAMES[stateString[index]]] ?? COLORS.black;
       const highlighted = selected.has(index);
       mesh.material.emissive.setHex(highlighted ? base : COLORS.black);
@@ -205,8 +253,9 @@ export default function Cube3D({
     });
   }, [highlightIndices, stateString]);
   useEffect(() => {
-    if (!api.current || !moveName) return;
-    turnQueue.current.push(...moveName.split(/\s+/).filter(Boolean));
+    const cubeApi = api.current;
+    if (!cubeApi || !moveName) return;
+    turnQueue.current.push(...moveName.split(/\s+/).filter(isMove));
     if (isTurning.current) return;
     isTurning.current = true;
     const turn = () => {
@@ -215,14 +264,18 @@ export default function Cube3D({
         isTurning.current = false;
         return;
       }
-      const face = name[0],
-        layer = { U: 1, D: -1, R: 1, L: -1, F: 1, B: -1 }[face],
-        axis = { U: "y", D: "y", R: "x", L: "x", F: "z", B: "z" }[face],
+      const face = name[0] as Face | undefined;
+      if (!face || !"UDRLFB".includes(face)) {
+        turn();
+        return;
+      }
+      const layer = FACE_LAYER[face],
+        axis = FACE_AXIS[face],
         amount = name.endsWith("2") ? 2 : 1,
         prime = name.includes("'"),
         sign = (layer === 1 ? -1 : 1) * (prime ? -1 : 1),
         pivot = new THREE.Group(),
-        { root, cubies } = api.current;
+        { root, cubies } = cubeApi;
       root.add(pivot);
       // Reparent the selected slice around one shared pivot, then snap it back to
       // the integer grid to prevent drift across repeated quarter turns.
@@ -232,7 +285,7 @@ export default function Cube3D({
       selected.forEach((c) => pivot.attach(c.body));
       const started = performance.now(),
         duration = 420 / amount;
-      const frame = (now) => {
+      const frame = (now: number) => {
         const p = Math.min((now - started) / duration, 1),
           ease = 1 - Math.pow(1 - p, 4);
         pivot.rotation[axis] = ((sign * Math.PI) / 2) * amount * ease;

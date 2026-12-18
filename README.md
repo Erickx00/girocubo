@@ -13,16 +13,19 @@ Gerar build de produção com `npm run build` e visualizar com `npm run preview`
 
 ## Pastas e arquivos
 
-- `src/App.jsx` — landing page, navegação, laboratório de giros e tutorial.
-- `src/components/Cube3D.jsx` — cena Three.js, materiais, luzes, órbita por arraste e giros de camada.
-- `src/engine/cubeEngine.js` — cores, notação e conteúdo dos seis passos.
-- `src/engine/uiAudio.js` — efeitos sonoros curtos com Web Audio API.
+- `src/App.tsx` — landing page, navegação, laboratório de giros e tutorial.
+- `src/components/Cube3D.tsx` — cena Three.js, materiais, luzes, órbita por arraste e giros de camada.
+- `src/engine/cubeEngine.ts` — tipos do cubo, notação e conteúdo dos passos.
+- `src/engine/uiAudio.ts` — efeitos sonoros curtos com Web Audio API.
 - `src/styles.css` — direção visual, responsividade e preferência por movimento reduzido.
+- `src/types/cubejs.d.ts` — contrato tipado local para a biblioteca `cubejs`, que não publica definições TypeScript.
 - `scripts/review.mjs` — revisor local de contratos estáticos; gera relatório sem editar o app.
 
 ## Dependências
 
 React, Three.js, GSAP, `@gsap/react`, Vite e Lucide React.
+
+O código da aplicação está em TypeScript estrito. Rode `npm run typecheck` para validar tipos; `npm run build` também executa essa verificação antes da compilação.
 
 O agrupamento para um giro seleciona as peças pela coordenada da camada, anima um pivô temporário e encaixa as coordenadas na grade ao terminar. O ScrollTrigger anima camadas de DOM da página; o canvas Three.js mantém seu próprio ciclo de renderização, sem disputar transforms CSS.
 

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowDown,
   ArrowRight,
@@ -12,7 +12,7 @@ import {
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
-import Cube3D from "./components/Cube3D.jsx";
+import Cube3D from "./components/Cube3D";
 import {
   STEPS,
   EXAMPLE_STATE,
@@ -22,14 +22,17 @@ import {
   SOLVED,
   FACE_ORDER,
   COLOR_NAMES,
+  type Face,
+  type Move,
   validateFacelets,
   solveFacelets,
-} from "./engine/cubeEngine.js";
-import { playUiSound } from "./engine/uiAudio.js";
+} from "./engine/cubeEngine";
+import { playUiSound } from "./engine/uiAudio";
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 export default function App() {
   const page = useRef(null),
     demoCursorRef = useRef(0),
+    faceletsRef = useRef(SOLVED),
     [move, setMove] = useState(0),
     [lastMove, setLastMove] = useState(""),
     [lessonMove, setLessonMove] = useState(""),
@@ -51,28 +54,35 @@ export default function App() {
     [demoSignal, setDemoSignal] = useState(0),
     [demoLastMove, setDemoLastMove] = useState(""),
     [facelets, setFacelets] = useState(SOLVED),
-    [solution, setSolution] = useState([]),
+    [solution, setSolution] = useState<Move[]>([]),
     [solutionStart, setSolutionStart] = useState(SOLVED),
     [cursor, setCursor] = useState(0),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState(""),
-    [activeFace, setActiveFace] = useState("U"),
-    [activeColor, setActiveColor] = useState("U");
-  const setSticker = (i, color) => {
+    [activeFace, setActiveFace] = useState<Face>("U"),
+    [activeColor, setActiveColor] = useState<Face>("U");
+  const setSticker = (i: number, color: Face) => {
     setPlaying(false);
     setSolution([]);
     setLastMove("");
-    setFacelets((old) => old.slice(0, i) + color + old.slice(i + 1));
+    const next =
+      faceletsRef.current.slice(0, i) +
+      color +
+      faceletsRef.current.slice(i + 1);
+    faceletsRef.current = next;
+    setFacelets(next);
   };
-  const doMove = async (alg) => {
+  const doMove = async (alg: string): Promise<void> => {
     const { default: Cube } = await import("cubejs");
-    const cube = Cube.fromString(facelets);
+    const cube = Cube.fromString(faceletsRef.current);
     cube.move(alg);
-    setFacelets(cube.asString());
+    const nextFacelets = cube.asString();
+    faceletsRef.current = nextFacelets;
+    setFacelets(nextFacelets);
     setSolution([]);
     setPlaying(false);
     setLastMove(alg);
-    setLessonMove(alg.split(/\s+/).at(-1));
+    setLessonMove(alg.split(/\s+/).at(-1) ?? "");
     playUiSound("turn", !mute);
     setMove((m) => m + 1);
   };
@@ -91,22 +101,22 @@ export default function App() {
   const demoStage = EXAMPLE_STAGES[demoStep];
   const current = STEPS[step];
   const lessonHighlights = current.moves.flatMap((move) => {
-    const faceIndex = FACE_ORDER.indexOf(move[0]);
+    const faceIndex = FACE_ORDER.indexOf(move[0] as Face);
     return faceIndex < 0
       ? []
       : Array.from({ length: 9 }, (_, i) => faceIndex * 9 + i);
   });
-  const changeStep = (next) => {
+  const changeStep = (next: number) => {
     setStep(next);
     playUiSound("advance", !mute);
   };
   const demoHighlights = demoStage.moves.flatMap((move) => {
-    const faceIndex = FACE_ORDER.indexOf(move[0]);
+    const faceIndex = FACE_ORDER.indexOf(move[0] as Face);
     return faceIndex < 0
       ? []
       : Array.from({ length: 9 }, (_, i) => faceIndex * 9 + i);
   });
-  const moveDemoTo = async (nextCursor) => {
+  const moveDemoTo = async (nextCursor: number): Promise<void> => {
     const bounded = Math.max(0, Math.min(EXAMPLE_SOLUTION.length, nextCursor));
     const previous = demoCursorRef.current;
     demoCursorRef.current = bounded;
@@ -150,7 +160,8 @@ export default function App() {
   const solve = async () => {
     setMessage("");
     setPlaying(false);
-    const error = validateFacelets(facelets);
+    const inputState = faceletsRef.current;
+    const error = validateFacelets(inputState);
     if (error) {
       setMessage(error);
       return;
@@ -158,30 +169,40 @@ export default function App() {
     setBusy(true);
     playUiSound("start", !mute);
     try {
-      const moves = await solveFacelets(facelets);
+      const moves = await solveFacelets(inputState);
+      if (faceletsRef.current !== inputState) {
+        setMessage(
+          "O cubo mudou durante o cálculo. Valide o estado atualizado.",
+        );
+        return;
+      }
       setSolution(moves);
-      setSolutionStart(facelets);
+      setSolutionStart(inputState);
       setCursor(0);
       setMessage(
         moves.length
           ? `Solução encontrada: ${moves.length} movimentos.`
           : "O cubo já está resolvido.",
       );
-    } catch (e) {
+    } catch (e: unknown) {
       setSolution([]);
-      setMessage(e.message || "Não foi possível resolver este estado.");
+      setMessage(
+        e instanceof Error
+          ? e.message
+          : "Não foi possível resolver este estado.",
+      );
     } finally {
       setBusy(false);
     }
   };
-  const jumpTo = (index) => {
+  const jumpTo = (index: number) => {
     const visualMoves =
       index >= cursor
         ? solution.slice(cursor, index)
         : solution
             .slice(index, cursor)
             .reverse()
-            .map((move) =>
+            .map((move: Move) =>
               move.endsWith("2")
                 ? move
                 : move.endsWith("'")
@@ -191,7 +212,8 @@ export default function App() {
     import("cubejs").then(({ default: Cube }) => {
       const c = Cube.fromString(solutionStart);
       c.move(solution.slice(0, index).join(" "));
-      setFacelets(c.asString());
+      faceletsRef.current = c.asString();
+      setFacelets(faceletsRef.current);
       setCursor(index);
       setLastMove(visualMoves.join(" "));
       setMove((m) => m + 1);
@@ -210,7 +232,8 @@ export default function App() {
           import("cubejs").then(({ default: Cube }) => {
             const cube = Cube.fromString(solutionStart);
             cube.move(solution.slice(0, n).join(" "));
-            setFacelets(cube.asString());
+            faceletsRef.current = cube.asString();
+            setFacelets(faceletsRef.current);
             setLastMove(solution[n - 1]);
             setMove((m) => m + 1);
           });
@@ -741,6 +764,7 @@ export default function App() {
                   setPlaying(false);
                   setSolution([]);
                   setLastMove("");
+                  faceletsRef.current = SOLVED;
                   setFacelets(SOLVED);
                   setMessage("Estado reiniciado.");
                 }}

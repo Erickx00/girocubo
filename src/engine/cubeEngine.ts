@@ -1,4 +1,4 @@
-export const COLORS = {
+export const COLORS: Record<string, number> = {
   white: 0xf4f0e8,
   yellow: 0xffd735,
   green: 0x18a879,
@@ -7,7 +7,7 @@ export const COLORS = {
   orange: 0xff8a32,
   black: 0x17191d,
 };
-export const COLOR_NAMES = {
+export const COLOR_NAMES: Record<string, string> = {
   U: "white",
   R: "red",
   F: "green",
@@ -15,8 +15,10 @@ export const COLOR_NAMES = {
   L: "orange",
   B: "blue",
 };
-export const FACE_ORDER = ["U", "R", "F", "D", "L", "B"];
-export const MOVES = [
+export type Face = "U" | "R" | "F" | "D" | "L" | "B";
+export type Move = Face | `${Face}'` | `${Face}2`;
+export const FACE_ORDER: Face[] = ["U", "R", "F", "D", "L", "B"];
+export const MOVES: Move[] = [
   "U",
   "U'",
   "U2",
@@ -36,12 +38,31 @@ export const MOVES = [
   "B'",
   "B2",
 ];
+export function isMove(value: string): value is Move {
+  return MOVES.includes(value as Move);
+}
 export const SOLVED = FACE_ORDER.map((f) => f.repeat(9)).join("");
 export const EXAMPLE_SCRAMBLE = "R U R' U' F2 D L2 B' U2";
-export const EXAMPLE_SOLUTION = "U2 B L2 D' F2 U R U' R'".split(" ");
+export const EXAMPLE_SOLUTION: Move[] = [
+  "U2",
+  "B",
+  "L2",
+  "D'",
+  "F2",
+  "U",
+  "R",
+  "U'",
+  "R'",
+];
 export const EXAMPLE_STATE =
   "DDDFUDBBURBBLRUDFLLUFBFFRLRUDFUDUFRULRDDLLULBRFFRBRBBL";
-export const EXAMPLE_STAGES = [
+export interface TutorialStage {
+  title: string;
+  goal: string;
+  hint?: string;
+  moves: Move[];
+}
+export const EXAMPLE_STAGES: TutorialStage[] = [
   {
     title: "Observe o topo",
     goal: "Comece girando o topo e veja como as peças mudam de posição.",
@@ -73,9 +94,9 @@ export const EXAMPLE_STAGES = [
     moves: ["U", "R", "U'", "R'"],
   },
 ];
-export const faceSlice = (facelet, face) =>
+export const faceSlice = (facelet: string, face: Face): string =>
   facelet.slice(FACE_ORDER.indexOf(face) * 9, FACE_ORDER.indexOf(face) * 9 + 9);
-export function validateFacelets(s) {
+export function validateFacelets(s: string): string {
   if (typeof s !== "string" || s.length !== 54)
     return "Preencha os 54 adesivos do cubo.";
   const counts = Object.fromEntries(
@@ -89,7 +110,7 @@ export function validateFacelets(s) {
     return `Os centros precisam ficar fixos: confira ${misplaced.map((f) => COLOR_NAMES[f]).join(", ")}.`;
   return "";
 }
-export async function solveFacelets(facelets) {
+export async function solveFacelets(facelets: string): Promise<Move[]> {
   const error = validateFacelets(facelets);
   if (error) throw new Error(error);
   const { default: Cube } = await import("cubejs");
@@ -98,9 +119,13 @@ export async function solveFacelets(facelets) {
   const alg = state.solve();
   if (!alg || !Cube.fromString(facelets).move(alg).isSolved())
     throw new Error("O solucionador não encontrou uma sequência válida.");
-  return alg.trim() ? alg.trim().split(/\s+/) : [];
+  if (!alg.trim()) return [];
+  const moves = alg.trim().split(/\s+/);
+  if (!moves.every(isMove))
+    throw new Error("O solucionador retornou um movimento desconhecido.");
+  return moves;
 }
-export const STEPS = [
+export const STEPS: TutorialStage[] = [
   {
     title: "Cruz branca",
     goal: "Forme uma cruz branca e combine cada lateral com seu centro.",

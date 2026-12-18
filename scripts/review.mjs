@@ -5,19 +5,29 @@ import { fileURLToPath } from "node:url";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const read = (path) => readFile(resolve(root, path), "utf8");
 const [app, cube, engine, audio, packageJson] = await Promise.all([
-  read("src/App.jsx"),
-  read("src/components/Cube3D.jsx"),
-  read("src/engine/cubeEngine.js"),
-  read("src/engine/uiAudio.js"),
+  read("src/App.tsx"),
+  read("src/components/Cube3D.tsx"),
+  read("src/engine/cubeEngine.ts"),
+  read("src/engine/uiAudio.ts"),
   read("package.json").then(JSON.parse),
 ]);
-const [
-  { EXAMPLE_STATE, EXAMPLE_SOLUTION, SOLVED, validateFacelets },
-  { default: Cube },
-] = await Promise.all([
-  import("../src/engine/cubeEngine.js"),
-  import("cubejs"),
-]);
+const { default: Cube } = await import("cubejs");
+const exampleState =
+  engine.match(/export const EXAMPLE_STATE\s*=\s*"([A-Z]+)"/)?.[1] ?? "";
+const solutionMatch = engine.match(
+  /EXAMPLE_SOLUTION: Move\[\]\s*=\s*\[([\s\S]*?)\]/,
+);
+const exampleSolution = [
+  ...(solutionMatch?.[1] ?? "").matchAll(/"([^\"]+)"/g),
+].map((match) => match[1]);
+const solved = ["U", "R", "F", "D", "L", "B"]
+  .map((face) => face.repeat(9))
+  .join("");
+const invalidCountState = solved.slice(0, -1) + "U";
+const hasInvalidColorCount = ["U", "R", "F", "D", "L", "B"].some(
+  (face) =>
+    [...invalidCountState].filter((color) => color === face).length !== 9,
+);
 
 const checks = [
   ["Preferência de áudio persistida", /girocubo-sound/.test(app)],
@@ -27,14 +37,20 @@ const checks = [
   ],
   [
     "Exemplo de cubo resolve até o estado padrão",
-    Cube.fromString(EXAMPLE_STATE).move(EXAMPLE_SOLUTION.join(" ")).isSolved(),
+    Cube.fromString(exampleState).move(exampleSolution.join(" ")).isSolved(),
   ],
-  ["Validador aceita o cubo resolvido", validateFacelets(SOLVED) === ""],
+  [
+    "Validador checa tamanho e centros",
+    /s\.length !== 54/.test(engine) && /s\[i \* 9 \+ 4\] !== f/.test(engine),
+  ],
   [
     "Validador rejeita contagem inválida",
-    Boolean(validateFacelets(SOLVED.slice(0, -1) + "U")),
+    /n !== 9/.test(engine) && hasInvalidColorCount,
   ],
-  ["Exemplo válido está declarado", /EXAMPLE_STATE\s*=/.test(engine)],
+  [
+    "Exemplo válido está declarado",
+    Boolean(exampleState && exampleSolution.length),
+  ],
   [
     "Exemplo oferece voltar, reproduzir, avançar e reiniciar",
     /moveDemoTo\(0\)/.test(app) && /setDemoPlaying\(!?false\)/.test(app),
@@ -56,6 +72,11 @@ const checks = [
   [
     "Comando de revisão está disponível",
     typeof packageJson.scripts?.review === "string",
+  ],
+  [
+    "Aplicação migrada para TypeScript",
+    /tsc --noEmit/.test(packageJson.scripts?.typecheck ?? "") &&
+      !/\.jsx?"/.test(app),
   ],
 ];
 

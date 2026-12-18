@@ -1,19 +1,28 @@
-let audioContext;
+type SoundKind = "turn" | "start" | "advance";
+type SoundDefinition = {
+  frequency: number;
+  duration: number;
+  type: OscillatorType;
+};
+type AudioWindow = Window & { webkitAudioContext?: typeof AudioContext };
 
-const sounds = {
+let audioContext: AudioContext | undefined;
+
+const sounds: Record<SoundKind, SoundDefinition> = {
   turn: { frequency: 420, duration: 0.055, type: "triangle" },
   start: { frequency: 540, duration: 0.09, type: "sine" },
   advance: { frequency: 660, duration: 0.065, type: "sine" },
 };
 
-export function playUiSound(kind, enabled) {
+export function playUiSound(kind: SoundKind, enabled: boolean): void {
   if (!enabled || typeof window === "undefined") return;
 
   try {
-    const AudioContext = window.AudioContext || window.webkitAudioContext;
-    if (!AudioContext) return;
+    const AudioContextCtor =
+      window.AudioContext || (window as AudioWindow).webkitAudioContext;
+    if (!AudioContextCtor) return;
 
-    audioContext ??= new AudioContext();
+    audioContext ??= new AudioContextCtor();
     if (audioContext.state === "suspended")
       audioContext.resume().catch(() => {});
 
