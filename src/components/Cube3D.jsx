@@ -6,6 +6,7 @@ export default function Cube3D({
   moveSignal = 0,
   moveName = "",
   exploded = 0,
+  highlightIndices = [],
   stateString = "UUUUUUUUURRRRRRRRRFFFFFFFFFDDDDDDDDDLLLLLLLLLBBBBBBBBB",
 }) {
   const host = useRef(null),
@@ -92,6 +93,10 @@ export default function Cube3D({
                 roughness: 0.24,
                 metalness: 0.02,
                 clearcoat: 0.8,
+                emissive: c,
+                emissiveIntensity: 0,
+                transparent: true,
+                opacity: 1,
               }),
             );
             sticker.position.set(n[0] * 0.493, n[1] * 0.493, n[2] * 0.493);
@@ -184,6 +189,21 @@ export default function Cube3D({
       mesh.material.color.setHex(COLORS[COLOR_NAMES[code]] ?? COLORS.black);
     });
   }, [stateString, moveName]);
+  useEffect(() => {
+    if (!api.current) return;
+    const selected = new Set(highlightIndices);
+    api.current.stickers.forEach(({ mesh, index }) => {
+      const base = COLORS[COLOR_NAMES[stateString[index]]] ?? COLORS.black;
+      const highlighted = selected.has(index);
+      mesh.material.emissive.setHex(highlighted ? base : COLORS.black);
+      gsap.to(mesh.material, {
+        opacity: highlighted ? 1 : 0.58,
+        emissiveIntensity: highlighted ? 0.42 : 0,
+        duration: 0.32,
+        ease: "power2.out",
+      });
+    });
+  }, [highlightIndices, stateString]);
   useEffect(() => {
     if (!api.current || !moveName) return;
     turnQueue.current.push(...moveName.split(/\s+/).filter(Boolean));

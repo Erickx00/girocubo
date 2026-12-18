@@ -6,6 +6,7 @@ import {
   Play,
   Pause,
   Volume2,
+  VolumeX,
   Move3d,
 } from "lucide-react";
 import { gsap } from "gsap";
@@ -14,6 +15,9 @@ import { useGSAP } from "@gsap/react";
 import Cube3D from "./components/Cube3D.jsx";
 import {
   STEPS,
+  EXAMPLE_STATE,
+  EXAMPLE_SOLUTION,
+  EXAMPLE_STAGES,
   MOVES,
   SOLVED,
   FACE_ORDER,
@@ -21,9 +25,11 @@ import {
   validateFacelets,
   solveFacelets,
 } from "./engine/cubeEngine.js";
+import { playUiSound } from "./engine/uiAudio.js";
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 export default function App() {
   const page = useRef(null),
+    demoCursorRef = useRef(0),
     [move, setMove] = useState(0),
     [lastMove, setLastMove] = useState(""),
     [lessonMove, setLessonMove] = useState(""),
@@ -32,7 +38,18 @@ export default function App() {
     [playing, setPlaying] = useState(false),
     [speed, setSpeed] = useState(1),
     [explode, setExplode] = useState(0),
-    [mute, setMute] = useState(true),
+    [mute, setMute] = useState(() => {
+      try {
+        return localStorage.getItem("girocubo-sound") !== "on";
+      } catch {
+        return true;
+      }
+    }),
+    [demoFacelets, setDemoFacelets] = useState(EXAMPLE_STATE),
+    [demoCursor, setDemoCursor] = useState(0),
+    [demoPlaying, setDemoPlaying] = useState(false),
+    [demoSignal, setDemoSignal] = useState(0),
+    [demoLastMove, setDemoLastMove] = useState(""),
     [facelets, setFacelets] = useState(SOLVED),
     [solution, setSolution] = useState([]),
     [solutionStart, setSolutionStart] = useState(SOLVED),
@@ -56,8 +73,80 @@ export default function App() {
     setPlaying(false);
     setLastMove(alg);
     setLessonMove(alg.split(/\s+/).at(-1));
+    playUiSound("turn", !mute);
     setMove((m) => m + 1);
   };
+  const demoEnds = EXAMPLE_STAGES.map((_, index) =>
+    EXAMPLE_STAGES.slice(0, index + 1).reduce(
+      (sum, stage) => sum + stage.moves.length,
+      0,
+    ),
+  );
+  const demoStep = Math.min(
+    demoEnds.findIndex((end) => demoCursor < end) < 0
+      ? EXAMPLE_STAGES.length - 1
+      : demoEnds.findIndex((end) => demoCursor < end),
+    EXAMPLE_STAGES.length - 1,
+  );
+  const demoStage = EXAMPLE_STAGES[demoStep];
+  const current = STEPS[step];
+  const lessonHighlights = current.moves.flatMap((move) => {
+    const faceIndex = FACE_ORDER.indexOf(move[0]);
+    return faceIndex < 0
+      ? []
+      : Array.from({ length: 9 }, (_, i) => faceIndex * 9 + i);
+  });
+  const changeStep = (next) => {
+    setStep(next);
+    playUiSound("advance", !mute);
+  };
+  const demoHighlights = demoStage.moves.flatMap((move) => {
+    const faceIndex = FACE_ORDER.indexOf(move[0]);
+    return faceIndex < 0
+      ? []
+      : Array.from({ length: 9 }, (_, i) => faceIndex * 9 + i);
+  });
+  const moveDemoTo = async (nextCursor) => {
+    const bounded = Math.max(0, Math.min(EXAMPLE_SOLUTION.length, nextCursor));
+    const previous = demoCursorRef.current;
+    demoCursorRef.current = bounded;
+    const { default: Cube } = await import("cubejs");
+    const cube = Cube.fromString(EXAMPLE_STATE);
+    cube.move(EXAMPLE_SOLUTION.slice(0, bounded).join(" "));
+    const transitions =
+      bounded >= previous
+        ? EXAMPLE_SOLUTION.slice(previous, bounded)
+        : EXAMPLE_SOLUTION.slice(bounded, previous)
+            .reverse()
+            .map((move) =>
+              move.endsWith("2")
+                ? move
+                : move.endsWith("'")
+                  ? move.slice(0, -1)
+                  : `${move}'`,
+            );
+    setDemoFacelets(cube.asString());
+    setDemoCursor(bounded);
+    setDemoLastMove(transitions.join(" "));
+    setDemoSignal((m) => m + 1);
+    playUiSound("advance", !mute);
+    if (bounded === EXAMPLE_SOLUTION.length) setDemoPlaying(false);
+  };
+  useEffect(() => {
+    try {
+      localStorage.setItem("girocubo-sound", mute ? "off" : "on");
+    } catch {
+      // Keep the in-memory preference when storage is unavailable.
+    }
+  }, [mute]);
+  useEffect(() => {
+    if (!demoPlaying) return;
+    const timer = window.setTimeout(
+      () => moveDemoTo(demoCursor + 1),
+      850 / speed,
+    );
+    return () => window.clearTimeout(timer);
+  }, [demoPlaying, demoCursor, speed]);
   const solve = async () => {
     setMessage("");
     setPlaying(false);
@@ -67,6 +156,7 @@ export default function App() {
       return;
     }
     setBusy(true);
+    playUiSound("start", !mute);
     try {
       const moves = await solveFacelets(facelets);
       setSolution(moves);
@@ -166,7 +256,6 @@ export default function App() {
     },
     { scope: page },
   );
-  const current = STEPS[step];
   return (
     <main ref={page}>
       <nav className="nav">
@@ -177,6 +266,7 @@ export default function App() {
         <div className="nav-links">
           <a href="#anatomia">O cubo</a>
           <a href="#metodo">Método</a>
+          <a href="#exemplo">Exemplo</a>
           <a href="#laboratorio">Praticar</a>
         </div>
         <a className="nav-cta" href="#metodo">
@@ -315,9 +405,19 @@ export default function App() {
               <b>'</b> sentido inverso
             </span>
           </div>
-          <button className="sound" onClick={() => setMute(!mute)}>
-            <Volume2 size={16} />
-            {mute ? "Som desligado" : "Som ligado"}
+          <button
+            className={`sound ${mute ? "is-muted" : "is-on"}`}
+            type="button"
+            aria-pressed={!mute}
+            onClick={() => {
+              const nextMuted = !mute;
+              setMute(nextMuted);
+              if (!nextMuted) playUiSound("advance", true);
+            }}
+          >
+            {mute ? <VolumeX size={16} /> : <Volume2 size={16} />}
+            <span>{mute ? "Som desligado" : "Som ligado"}</span>
+            <span className="sound-state">{mute ? "OFF" : "ON"}</span>
           </button>
         </div>
         <div className="notation-panel">
@@ -366,7 +466,7 @@ export default function App() {
               <button
                 key={s.title}
                 className={step === i ? "active" : ""}
-                onClick={() => setStep(i)}
+                onClick={() => changeStep(i)}
               >
                 <span>0{i + 1}</span>
                 {s.title}
@@ -388,10 +488,17 @@ export default function App() {
                 moveSignal={move}
                 moveName={lastMove}
                 stateString={facelets}
+                highlightIndices={lessonHighlights}
               />
               <div className="lesson-cube-caption">
-                <Move3d size={14} /> A visão gira com o arraste. Os movimentos
-                abaixo giram uma face.
+                <span className="highlight-legend">
+                  <span>
+                    <i className="legend-glow" /> Peças da etapa
+                  </span>
+                  <span>
+                    <i className="legend-dim" /> Demais peças
+                  </span>
+                </span>
               </div>
             </div>
             <article className="lesson-card">
@@ -438,13 +545,13 @@ export default function App() {
                 </button>
                 <button
                   className="icon-control"
-                  onClick={() => setStep(Math.max(0, step - 1))}
+                  onClick={() => changeStep(Math.max(0, step - 1))}
                 >
                   <RotateCcw size={16} /> Passo anterior
                 </button>
                 <button
                   className="icon-control"
-                  onClick={() => setStep((step + 1) % 6)}
+                  onClick={() => changeStep((step + 1) % 6)}
                 >
                   Próximo passo <ArrowRight size={16} />
                 </button>
@@ -462,6 +569,107 @@ export default function App() {
                 </label>
               </div>
             </article>
+          </div>
+        </div>
+      </section>
+      <section className="guided-example" id="exemplo">
+        <div className="guided-intro">
+          <div className="eyebrow">EXEMPLO GUIADO · CUBO EMBARALHADO</div>
+          <h2>
+            Veja a solução
+            <br />
+            <em>acontecer.</em>
+          </h2>
+          <p>
+            Este exemplo começa em um embaralhamento válido e conhecido. Avance
+            um movimento por vez ou reproduza a sequência completa. Ele não
+            altera o estado do seu cubo.
+          </p>
+          <div className="guided-stage-copy">
+            <span>ETAPA {String(demoStep + 1).padStart(2, "0")} / 06</span>
+            <h3>{demoStage.title}</h3>
+            <p>{demoStage.goal}</p>
+          </div>
+          <a className="text-button" href="#meu-cubo">
+            Inserir meu próprio cubo <ArrowRight size={16} />
+          </a>
+        </div>
+        <div className="guided-board">
+          <div className="guided-board-head">
+            <span>
+              ESTADO {demoCursor} / {EXAMPLE_SOLUTION.length}
+            </span>
+            <span className="guided-current-move">
+              {demoCursor ? EXAMPLE_SOLUTION[demoCursor - 1] : "PRONTO"}
+            </span>
+          </div>
+          <Cube3D
+            moveSignal={demoSignal}
+            moveName={demoLastMove}
+            stateString={demoFacelets}
+            highlightIndices={demoHighlights}
+          />
+          <div className="highlight-legend">
+            <span>
+              <i className="legend-glow" /> Peças em foco
+            </span>
+            <span>
+              <i className="legend-dim" /> Outras peças
+            </span>
+          </div>
+          <div className="guided-moves">
+            {EXAMPLE_SOLUTION.map((move, index) => (
+              <button
+                key={`${move}-${index}`}
+                className={index === demoCursor - 1 ? "current" : ""}
+                onClick={() => moveDemoTo(index + 1)}
+                aria-label={`Ir para movimento ${index + 1}: ${move}`}
+              >
+                {move}
+              </button>
+            ))}
+          </div>
+          <div className="guided-controls">
+            <button
+              onClick={() => {
+                setDemoPlaying(false);
+                moveDemoTo(0);
+              }}
+            >
+              <RotateCcw size={16} /> Reiniciar
+            </button>
+            <button
+              onClick={() => moveDemoTo(Math.max(0, demoCursor - 1))}
+              disabled={demoCursor === 0}
+            >
+              Voltar
+            </button>
+            <button
+              className="play-button"
+              onClick={() => {
+                if (demoPlaying) setDemoPlaying(false);
+                else {
+                  if (demoCursor >= EXAMPLE_SOLUTION.length) moveDemoTo(0);
+                  setDemoPlaying(true);
+                  playUiSound("start", !mute);
+                }
+              }}
+            >
+              {demoPlaying ? (
+                <Pause size={16} />
+              ) : (
+                <Play size={16} fill="currentColor" />
+              )}
+              {demoPlaying ? "Pausar" : "Reproduzir"}
+            </button>
+            <button
+              onClick={() =>
+                moveDemoTo(Math.min(EXAMPLE_SOLUTION.length, demoCursor + 1))
+              }
+              disabled={demoCursor >= EXAMPLE_SOLUTION.length}
+            >
+              Avançar <ArrowRight size={16} />
+            </button>
           </div>
         </div>
       </section>

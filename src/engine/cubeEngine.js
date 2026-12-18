@@ -37,6 +37,42 @@ export const MOVES = [
   "B2",
 ];
 export const SOLVED = FACE_ORDER.map((f) => f.repeat(9)).join("");
+export const EXAMPLE_SCRAMBLE = "R U R' U' F2 D L2 B' U2";
+export const EXAMPLE_SOLUTION = "U2 B L2 D' F2 U R U' R'".split(" ");
+export const EXAMPLE_STATE =
+  "DDDFUDBBURBBLRUDFLLUFBFFRLRUDFUDUFRULRDDLLULBRFFRBRBBL";
+export const EXAMPLE_STAGES = [
+  {
+    title: "Observe o topo",
+    goal: "Comece girando o topo e veja como as peças mudam de posição.",
+    moves: ["U2"],
+  },
+  {
+    title: "Traga as peças azuis",
+    goal: "A face de trás se move para reorganizar as peças do cubo.",
+    moves: ["B"],
+  },
+  {
+    title: "Ajuste a camada esquerda",
+    goal: "Um giro duplo da esquerda reposiciona duas camadas de peças.",
+    moves: ["L2"],
+  },
+  {
+    title: "Alinhe a base",
+    goal: "Gire a base para aproximar as peças de seus centros.",
+    moves: ["D'"],
+  },
+  {
+    title: "Reorganize a frente",
+    goal: "A meia-volta da frente corrige a orientação deste grupo.",
+    moves: ["F2"],
+  },
+  {
+    title: "Complete o exemplo",
+    goal: "Finalize com estes giros; o cubo volta ao estado resolvido.",
+    moves: ["U", "R", "U'", "R'"],
+  },
+];
 export const faceSlice = (facelet, face) =>
   facelet.slice(FACE_ORDER.indexOf(face) * 9, FACE_ORDER.indexOf(face) * 9 + 9);
 export function validateFacelets(s) {
